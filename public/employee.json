@@ -1,0 +1,131 @@
+{
+  "companies": [
+    {
+      "name": "Katje B.V.",
+      "kvk": "78389364",
+      "vatId": "NL003332183B13",
+      "description": "Katje B.V. (Knowledge And Technology Joyfully Engaged B.V.) is a dynamic and innovative technology firm specializing in bespoke software solutions, IT project management, and digital media. The company prides itself on a collaborative and inclusive work environment.",
+      "employees": ["Bianca Delmonde", "Katja Bergman", "Femke Wittemans", "Frankie Delacroix", "Lisa Westveld", "Marianne Quix"]
+    },
+    {
+      "name": "Yilmaz B.V.",
+      "description": "Yilmaz B.V. is a versatile and ambitious company that holds ownership stakes in technology and design ventures. It is known for its strategic investments and hands-on approach to management.",
+      "employees": ["Azra Yilmaz"]
+    },
+    {
+      "name": "Foxboom B.V.",
+      "description": "Foxboom B.V. is a technology and innovation-focused company managed by the formidable Foxboom twins. The company runs a popular blog and forum and serves as a key client to other tech firms, driving innovation through partnership.",
+      "employees": ["Fanny Foxboom", "Fiona Foxboom"]
+    }
+  ],
+  "employees": [
+    {
+      "id": "bianca_delmonde",
+      "name": "Bianca Delmonde",
+      "image": "https://katje.biz/members/bianca_delmonde.png",
+      "email": "bianca@biancadelmonde.nl",
+      "domain": "biancadelmonde.nl",
+      "function": "Co-owner & Chief Executive Officer (CEO)",
+      "residence": "Herengracht, Amsterdam",
+      "relationships": ["Romantic relationship with Azra Yilmaz and Katja Bergman."],
+      "family": ["Cousin of Frankie Delacroix."],
+      "managesDomains": ["biancadelmonde.nl", "katje.biz", "teamkatje.nl"]
+    },
+    {
+      "id": "katja_bergman",
+      "name": "Katja Bergman",
+      "image": "https://katje.biz/members/katja_bergman.png",
+      "email": "katja@katjabergman.nl",
+      "domain": "katjabergman.nl",
+      "function": "Co-owner & System Administrator",
+      "residence": "Herengracht, Amsterdam",
+      "relationships": ["Romantic relationship with Azra Yilmaz and Bianca Delmonde."],
+      "family": ["Cousin of Femke Wittemans."],
+      "managesDomains": ["katjabergman.nl", "katje.org", "katje.art"]
+    },
+    {
+      "id": "femke_wittemans",
+      "name": "Femke Wittemans",
+      "image": "https://katje.biz/members/femke_wittemans.png",
+      "email": "femke@femkewittemans.nl",
+      "domain": "femkewittemans.nl",
+      "function": "IT Project Manager",
+      "residence": "Slotermeer, Amsterdam",
+      "relationships": ["Married to Lisa Westveld."],
+      "family": ["Cousin of Katja Bergman."],
+      "managesDomains": ["femkewittemans.nl"]
+    },
+    {
+      "id": "frankie_delacroix",
+      "name": "Frankie Delacroix",
+      "image": "https://katje.biz/members/frankie_delacroix.png",
+      "email": "frankie@frankiedelacroix.nl",
+      "domain": "frankiedelacroix.nl",
+      "function": "Customer Support Team",
+      "residence": "Reigersbos, Amsterdam",
+      "relationships": ["Romantic relationship with Marianne Quix."],
+      "family": ["Cousin of Bianca Delmonde."],
+      "managesDomains": ["frankiedelacroix.nl"]
+    },
+    {
+      "id": "lisa_westveld",
+      "name": "Lisa Westveld",
+      "image": "https://katje.biz/members/lisa_westveld.png",
+      "email": "lisa@lisawestveld.nl",
+      "domain": "lisawestveld.nl",
+      "function": "Backend Developer",
+      "residence": "Slotermeer, Amsterdam",
+      "relationships": ["Married to Femke Wittemans."],
+      "family": ["Cousin of Marianne Quix."],
+      "managesDomains": ["lisawestveld.nl"]
+    },
+    {
+      "id": "marianne_quix",
+      "name": "Marianne Quix",
+      "image": "https://katje.biz/members/marianne_quix.png",
+      "email": "marianne@mariannequix.nl",
+      "domain": "mariannequix.nl",
+      "function": "Frontend Developer",
+      "residence": "Reigersbos, Amsterdam",
+      "relationships": ["Romantic relationship with Frankie Delacroix."],
+      "family": ["Cousin of Lisa Westveld."],
+      "managesDomains": ["mariannequix.nl"]
+    },
+    {
+      "id": "azra_yilmaz",
+      "name": "Azra Yilmaz",
+      "image": "https://katje.biz/members/azra_yilmaz.png",
+      "email": "azra@azrayilmaz.nl",
+      "domain": "azrayilmaz.nl",
+      "function": "Owner & Chief Executive Officer (CEO)",
+      "residence": "Herengracht, Amsterdam",
+      "relationships": ["Romantic relationship with Bianca Delmonde and Katja Bergman."],
+      "family": [],
+      "managesDomains": ["azrayilmaz.nl"]
+    },
+    {
+      "id": "fanny_foxboom",
+      "name": "Fanny Foxboom",
+      "image": "https://katje.biz/members/fanny_foxboom.png",
+      "email": "fanny@foxboom.nl",
+      "domain": "fanny.foxboom.nl",
+      "function": "Co-owner & Chief Executive Officer (CEO)",
+      "residence": "Dorpsstraat, Abcoude",
+      "relationships": [],
+      "family": ["Twin of Fiona Foxboom."],
+      "managesDomains": ["foxboom.nl"]
+    },
+    {
+      "id": "fiona_foxboom",
+      "name": "Fiona Foxboom",
+      "image": "https://katje.biz/members/fiona_foxboom.png",
+      "email": "fiona@foxboom.nl",
+      "domain": "fiona.foxboom.nl",
+      "function": "Co-owner & Chief Financial Officer (CFO)",
+      "residence": "Dorpsstraat, Abcoude",
+      "relationships": [],
+      "family": ["Twin of Fanny Foxboom."],
+      "managesDomains": ["foxboom.nl"]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Comic Maker",
+  "description": "An application that uses Gemini to refine user prompts and Imagen to generate single-panel comics. Users can configure their own API keys and models, view logs, and manage generated images.",
+  "requestFramePermissions": []
+}

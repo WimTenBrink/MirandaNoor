@@ -1,0 +1,93 @@
+{
+  "categories": [
+    {
+      "name": "Art Styles",
+      "styles": [
+        "Painting (oil, watercolor, pastel)",
+        "Sketches (pencil, charcoal)",
+        "Comics",
+        "Anime",
+        "Manga",
+        "Cartoon",
+        "Pop art",
+        "Cubism",
+        "Surrealism",
+        "Baroque",
+        "Art nouveau",
+        "Rock album",
+        "Psychedelic",
+        "Fantasy",
+        "Vintage boho",
+        "Kids illustration"
+      ]
+    },
+    {
+      "name": "Photography Styles",
+      "styles": [
+        "Photorealistic",
+        "Macro",
+        "Wide-angle",
+        "Black and white",
+        "Polaroid",
+        "Film noir",
+        "High key/low key",
+        "Long exposure",
+        "Bokeh",
+        "Studio photo",
+        "HDR",
+        "4K",
+        "Motion blur",
+        "Soft focus",
+        "Duotone",
+        "Sepia",
+        "Vintage"
+      ]
+    },
+    {
+      "name": "3D and Digital Art",
+      "styles": [
+        "3D rendering",
+        "Claymation",
+        "Digital art",
+        "Voxel art",
+        "Isometric 3D",
+        "Digital cartoon",
+        "Low-poly"
+      ]
+    },
+    {
+      "name": "Materials and Textures",
+      "styles": [
+        "Origami",
+        "Paper collage",
+        "Stencil",
+        "Graffiti",
+        "Mosaic",
+        "Intarsia",
+        "Wood grain",
+        "Chalk",
+        "Sand",
+        "Glass",
+        "Porcelain"
+      ]
+    },
+    {
+      "name": "Other Styles and Modifiers",
+      "styles": [
+        "Cinematic",
+        "Stylized",
+        "Abstract",
+        "Detailed",
+        "High-quality",
+        "Vibrant",
+        "Muted",
+        "Golden hour",
+        "Neon lighting",
+        "Dramatic lighting",
+        "Chibi",
+        "Whimsical",
+        "Creepy"
+      ]
+    }
+  ]
+}
