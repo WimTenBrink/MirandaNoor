@@ -1,0 +1,57 @@
+# Comic Maker App - Development Instructions
+
+This document outlines the core requirements, technical guidelines, and specific feature requests for the Comic Maker application.
+
+## Core Application Functionality
+
+The application is a single-panel comic generator that uses Google's Gemini and Imagen APIs. It runs entirely in the user's browser.
+
+- **User Input**: Users enter a prompt for a comic. They can also use tools to get ideas, enhance their prompt, or randomize all settings.
+- **AI Processing**: The app uses the Gemini API to refine the user's prompt into a detailed, structured prompt suitable for an image generator.
+- **Image Generation**: The app uses the Imagen API to generate one or more comic images based on the refined prompt.
+- **Configuration**: Users can configure various options for generation, such as genre, number of panels, text style, aspect ratio, image count, and artistic/photographic styles.
+- **Gallery**: Generated images are displayed in a gallery where they can be viewed, zoomed, downloaded, or deleted. Information about the prompt used for each image is also available.
+- **Session Management**: Users can save their complete session (prompt, options, models, safety settings, etc.) to a JSON file and load it back later to continue their work.
+
+## Technical & Quality Requirements
+
+- **Stack**: The application is a single-page app built with React and TypeScript.
+- **Structure**: It uses a standard `index.html` file that imports an `index.tsx` module via an import map for dependencies.
+- **Styling**: Tailwind CSS is used for styling, with a custom theme supporting both light and dark modes.
+- **Code Quality**: All code must be clean, readable, well-organized, and performant.
+- **User Experience**: The app must be responsive, accessible (using ARIA attributes), and cross-browser compatible.
+- **Aesthetics**: The application must have a visually appealing and user-friendly interface. A high-quality look and feel is a priority.
+
+## API & Service Integration
+
+### Google Gemini API (@google/genai)
+- **Initialization**: Use `const ai = new GoogleGenAI({apiKey: ...});`.
+- **API Key Handling**: Since this is a client-side application without access to server-side environment variables, the user must provide their own Google AI API Key.
+    - The key is entered via the Settings dialog.
+    - The key is stored securely in the browser's `localStorage` and is only sent directly to Google's servers. It is never stored on any other server.
+- **Models**: Use `'gemini-2.5-flash'` for text tasks and `'imagen-3.0-generate-002'` for image generation by default, but allow user configuration.
+- **Feature Usage**:
+    - Use `ai.models.generateContent` for text/prompt generation.
+    - Use `ai.models.generateImages` for image generation.
+    - When requesting JSON output, a `responseSchema` must be configured.
+- **Error Handling**: Implement robust handling for API errors.
+
+### Other Services
+- The application fetches static JSON files (`/genres.json`, `/styles.json`, `/employee.json`) and markdown files for content.
+
+## Specific Feature Rules & Constraints
+
+1.  **Right Sidebar Image**: The image in the right sidebar, which also acts as a "Generate" button, MUST have its source URL set to `https://deviantporn.com/drawing.png`.
+
+2.  **Settings Dialog**:
+    - The dialog must allow users to enter their Google AI API Key.
+    - Users can select their preferred Gemini and Imagen models from a list that can be filtered by status (e.g., Stable, Preview, Deprecated).
+    - It must include editors for Gemini and Imagen safety settings (harm categories and block thresholds).
+
+3.  **Save/Load Session**:
+    - The "Save Session" feature must download a JSON file containing the complete state of the user's configuration.
+    - This JSON file MUST include:
+        - All generation settings: `prompt`, `genre`, `numberOfPanels`, `textOption`, `overrideAspectRatio`, `numberOfImages`, and `imageStyles`.
+        - All application settings: `geminiModel`, `imagenModel`, `theme`, and `modelStatusFilters`.
+        - Both `geminiSafetySettings` and `imagenSafetySettings`.
+    - The user's `apiKey` MUST be explicitly excluded from the saved session file for security reasons.

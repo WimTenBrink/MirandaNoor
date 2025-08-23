@@ -10,6 +10,7 @@ interface ImageCardProps {
   onDelete: (id: string) => void;
   onZoom: (image: GeneratedImage) => void;
   onShowInfo: (image: GeneratedImage) => void;
+  onDownload: (id: string) => void;
 }
 
 const getAspectRatioClass = (ratio: AspectRatio) => {
@@ -35,15 +36,7 @@ const ActionButton: React.FC<{ onClick: () => void; 'aria-label': string; classN
 );
 
 
-const ImageCard: React.FC<ImageCardProps> = ({ image, onDelete, onZoom, onShowInfo }) => {
-  const handleDownload = () => {
-    const a = document.createElement('a');
-    a.href = `data:image/png;base64,${image.base64}`;
-    a.download = `${image.filename}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  };
+const ImageCard: React.FC<ImageCardProps> = ({ image, onDelete, onZoom, onShowInfo, onDownload }) => {
 
   return (
     <div className="relative group bg-katje-light-surface dark:bg-katje-dark-surface rounded-lg overflow-hidden shadow-lg animate-fade-in w-full flex-shrink-0">
@@ -70,11 +63,14 @@ const ImageCard: React.FC<ImageCardProps> = ({ image, onDelete, onZoom, onShowIn
 
           <TooltipWrapper title="Download Image" description="Save this comic as a PNG file to your computer.">
             <ActionButton
-              onClick={handleDownload}
+              onClick={() => onDownload(image.id)}
               className="top-2 right-2"
               aria-label="Download Image"
             >
               <DownloadIcon className="w-5 h-5" />
+              {image.isDownloaded && (
+                 <div className="absolute top-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-katje-dark-surface rounded-full"></div>
+              )}
             </ActionButton>
           </TooltipWrapper>
 

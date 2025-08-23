@@ -1,15 +1,14 @@
 
-
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useSettings } from './contexts/SettingsContext';
 import { useLog } from './contexts/LogContext';
-import { generateComicPrompt, generateComicImage, generatePromptIdeas, enhancePrompt } from './services/aiService';
+import { generateComicPrompt, generateComicImage, generatePromptIdeas, enhancePrompt, generatePromptFromImage, getImagenFailureSuggestion } from './services/aiService';
 import { DialogType, GeneratedImage, LogLevel, AspectRatio, ASPECT_RATIOS, NumberOfPanels, PANEL_OPTIONS, TextOption, TEXT_OPTIONS, NumberOfImages, IMAGE_COUNT_OPTIONS, GenerationSettings, ComicMakerSession } from './types';
 import useLocalStorage from './hooks/useLocalStorage';
 import { useTooltip } from './contexts/TooltipContext';
 
 import LogoIcon from './components/icons/LogoIcon';
-import { SettingsIcon, ConsoleIcon, FileTextIcon, InfoIcon, CookieIcon, HelpIcon, ChevronDownIcon, SunIcon, MoonIcon, SaveIcon, UploadIcon, LightbulbIcon, SparklesIcon, DiceIcon, ChevronLeftIcon, ChevronRightIcon } from './components/icons/Icons';
+import { SettingsIcon, ConsoleIcon, FileTextIcon, InfoIcon, CookieIcon, HelpIcon, ChevronDownIcon, SunIcon, MoonIcon, SaveIcon, UploadIcon, LightbulbIcon, SparklesIcon, DiceIcon, ChevronLeftIcon, ChevronRightIcon, RefreshIcon, ImageUploadIcon } from './components/icons/Icons';
 import SettingsDialog from './components/SettingsDialog';
 import ConsoleDialog from './components/ConsoleDialog';
 import ContentDialogs from './components/ContentDialogs';
@@ -21,6 +20,7 @@ import TooltipWrapper from './components/TooltipWrapper';
 import TooltipDisplay from './components/TooltipDisplay';
 import { playBeep, playErrorBeep } from './utils/audio';
 import ImageInfoDialog from './components/ImageInfoDialog';
+import ImagenFailureDialog from './components/ImagenFailureDialog';
 
 interface SaveSessionDialogProps {
   isOpen: boolean;
@@ -91,6 +91,16 @@ const SaveSessionDialog: React.FC<SaveSessionDialogProps> = ({ isOpen, onClose, 
   );
 };
 
+const DEFAULT_GEN_SETTINGS: GenerationSettings = {
+    prompt: '',
+    overrideAspectRatio: 'auto',
+    numberOfPanels: 1,
+    textOption: 'auto',
+    numberOfImages: 2,
+    imageStyles: [],
+    genre: 'Single-Panel Joke',
+};
+
 
 const App: React.FC = () => {
     const { settings, setSettings, toggleTheme } = useSettings();
@@ -107,21 +117,16 @@ const App: React.FC = () => {
     const [comicGenres, setComicGenres] = useState<string[]>([]);
     const [isFetchingIdeas, setIsFetchingIdeas] = useState(false);
     const [isEnhancing, setIsEnhancing] = useState(false);
+    const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
     const [promptIdeas, setPromptIdeas] = useState<string[]>([]);
     const [allStyles, setAllStyles] = useState<string[]>([]);
     const [imageInfo, setImageInfo] = useState<GeneratedImage | null>(null);
+    const [imagenFailureInfo, setImagenFailureInfo] = useState<{ reason: string; suggestion: string; } | null>(null);
 
 
     // Persisted generation settings
-    const [genSettings, setGenSettings] = useLocalStorage<GenerationSettings>('comic-maker-generation-settings', {
-        prompt: '',
-        overrideAspectRatio: 'auto',
-        numberOfPanels: 1,
-        textOption: 'auto',
-        numberOfImages: 2,
-        imageStyles: [],
-        genre: 'Single-Panel Joke',
-    });
+    const [genSettings, setGenSettings] = useLocalStorage<GenerationSettings>('comic-maker-generation-settings', DEFAULT_GEN_SETTINGS);
 
     // Dropdown states
     const [isRatioDropdownOpen, setIsRatioDropdownOpen] = useState(false);
@@ -137,7 +142,9 @@ const App: React.FC = () => {
     const textDropdownRef = useRef<HTMLDivElement>(null);
     const imageCountDropdownRef = useRef<HTMLDivElement>(null);
     const genreDropdownRef = useRef<HTMLDivElement>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const sessionFileInputRef = useRef<HTMLInputElement>(null);
+    const imageFileInputRef = useRef<HTMLInputElement>(null);
+    const dragCounter = useRef(0);
 
 
     const openDialog = (dialog: DialogType) => {
@@ -220,6 +227,7 @@ const App: React.FC = () => {
 
         setIsLoading(true);
         setError(null);
+        setImagenFailureInfo(null);
         setPromptIdeas([]);
         addLog(LogLevel.INFO, 'Generation Started', `User prompt: ${genSettings.prompt}`);
 
@@ -267,6 +275,7 @@ const App: React.FC = () => {
                         filename: finalFilename,
                         aspectRatio: finalAspectRatio,
                         createdAt: new Date().toISOString(),
+                        isDownloaded: false,
                     });
                 } else {
                     console.error(`Image generation failed for promise ${index}:`, result.reason);
@@ -283,9 +292,25 @@ const App: React.FC = () => {
 
             if (failedReasons.length > 0) {
                 const errorMessage = `Failed to generate ${failedReasons.length} of ${genSettings.numberOfImages} image(s). Errors: ${failedReasons.join(', ')}`;
-                setError(errorMessage);
+                
                 if (successfulImages.length === 0) {
                     playErrorBeep();
+                    addLog(LogLevel.WARN, 'All Image Generations Failed', { reasons: failedReasons });
+                    try {
+                        const suggestion = await getImagenFailureSuggestion(
+                            genSettings.prompt,
+                            finalPrompt,
+                            failedReasons.join('; '),
+                            settings,
+                            addLog
+                        );
+                        setImagenFailureInfo(suggestion);
+                    } catch (suggestionError: any) {
+                        setError(errorMessage + " | Additionally, failed to get an improvement suggestion.");
+                        addLog(LogLevel.ERROR, 'Failed to get failure suggestion', suggestionError);
+                    }
+                } else {
+                    setError(errorMessage);
                 }
             }
 
@@ -311,6 +336,23 @@ const App: React.FC = () => {
         addLog(LogLevel.INFO, `Deleting image`, { id });
         setGeneratedImages(prev => prev.filter(img => img.id !== id));
     }, [addLog]);
+
+    const handleDownloadImage = useCallback((id: string) => {
+        const image = generatedImages.find(img => img.id === id);
+        if (!image) return;
+
+        const a = document.createElement('a');
+        a.href = `data:image/png;base64,${image.base64}`;
+        a.download = `${image.filename}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        addLog(LogLevel.INFO, `Image downloaded`, { id, filename: image.filename });
+
+        setGeneratedImages(prev => prev.map(img =>
+            img.id === id ? { ...img, isDownloaded: true } : img
+        ));
+    }, [generatedImages, addLog]);
     
     const handleNavigateZoom = useCallback((direction: 'prev' | 'next') => {
         if (!zoomedImage || generatedImages.length <= 1) return;
@@ -355,7 +397,7 @@ const App: React.FC = () => {
         const filename = `${safeName || 'comic-maker-session'}.json`;
     
         const { apiKey, ...settingsToSave } = settings;
-        const sessionData: Omit<ComicMakerSession, 'settings'> & { settings: Omit<typeof settings, 'apiKey'>} = {
+        const sessionData: ComicMakerSession = {
             settings: settingsToSave,
             generationSettings: genSettings,
         };
@@ -377,10 +419,10 @@ const App: React.FC = () => {
     };
 
     const handleLoadSessionClick = () => {
-        fileInputRef.current?.click();
+        sessionFileInputRef.current?.click();
     };
 
-    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleSessionFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
@@ -561,6 +603,7 @@ const App: React.FC = () => {
                         filename: finalFilename,
                         aspectRatio: finalAspectRatio,
                         createdAt: new Date().toISOString(),
+                        isDownloaded: false,
                     });
                 } else {
                     console.error(`Image generation failed for promise ${index}:`, result.reason);
@@ -594,10 +637,139 @@ const App: React.FC = () => {
         }
     };
 
+    const handleResetOptions = () => {
+        setGenSettings(DEFAULT_GEN_SETTINGS);
+        setGeneratedImages([]);
+        addLog(LogLevel.INFO, 'App Reset', 'All generation settings, prompt, and images have been cleared.');
+    };
+
+    const handleImageFileSelected = (file: File) => {
+        if (!file || !file.type.startsWith('image/')) {
+            setError('Please select a valid image file (e.g., PNG, JPG, GIF, WEBP).');
+            playErrorBeep();
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            const base64DataUrl = e.target?.result as string;
+            
+            setGenSettings(p => ({ ...p, prompt: '' }));
+            setIsAnalyzingImage(true);
+            setError(null);
+            
+            try {
+                const analysis = await generatePromptFromImage(base64DataUrl, allStyles, settings, addLog);
+
+                const ratioValue = analysis.aspectRatio;
+                const ratioMap: Record<AspectRatio, number> = { '1:1': 1, '4:3': 4/3, '3:4': 3/4, '16:9': 16/9, '9:16': 9/16 };
+                let closestRatio: AspectRatio = '1:1';
+                let minDiff = Infinity;
+
+                (Object.keys(ratioMap) as AspectRatio[]).forEach(r => {
+                    const diff = Math.abs(ratioValue - ratioMap[r]);
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        closestRatio = r;
+                    }
+                });
+                
+                const uploadedImage: GeneratedImage = {
+                    id: `uploaded-${Date.now()}`,
+                    base64: base64DataUrl.split(',')[1],
+                    prompt: 'Source Image (Uploaded by User)',
+                    filename: file.name.replace(/\.[^/.]+$/, ""),
+                    aspectRatio: closestRatio,
+                    createdAt: new Date().toISOString(),
+                    isDownloaded: false,
+                };
+                setGeneratedImages(prev => [uploadedImage, ...prev]);
+
+                setGenSettings(p => ({
+                    ...p, 
+                    prompt: analysis.prompt,
+                    imageStyles: analysis.styles,
+                    overrideAspectRatio: closestRatio,
+                    genre: 'Silent Comic',
+                    numberOfPanels: 1,
+                    textOption: 'none',
+                    numberOfImages: 4,
+                }));
+                
+            } catch (err: any) {
+                setError(err.message || "Failed to analyze image and generate prompt.");
+                playErrorBeep();
+                addLog(LogLevel.ERROR, 'Image Analysis Failed in App', err);
+            } finally {
+                setIsAnalyzingImage(false);
+            }
+        };
+        reader.onerror = () => {
+            setError("Failed to read the selected file.");
+            playErrorBeep();
+        };
+        reader.readAsDataURL(file);
+    };
+
+
+    const handleImageUploadClick = () => imageFileInputRef.current?.click();
+
+    const handleImageFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (file) {
+            handleImageFileSelected(file);
+        }
+        if (event.target) {
+            event.target.value = '';
+        }
+    };
+    
+    const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounter.current++;
+        if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
+            setIsDragging(true);
+        }
+    };
+
+    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounter.current--;
+        if (dragCounter.current === 0) {
+            setIsDragging(false);
+        }
+    };
+
+    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+    };
+
+    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+        dragCounter.current = 0;
+        const file = e.dataTransfer.files?.[0];
+        if (file) {
+            handleImageFileSelected(file);
+        }
+    };
+
+    const handleAcceptSuggestion = (newPrompt: string) => {
+        addLog(LogLevel.INFO, 'User accepted prompt suggestion', { newPrompt });
+        setGenSettings(prev => ({ ...prev, prompt: newPrompt }));
+        setTimeout(() => {
+            handleGenerate();
+        }, 100);
+    };
 
     const headerButtonConfig = [
       { id: 'save', title: 'Save Session', description: 'Save your current prompt and all settings to a file.', icon: <SaveIcon />, action: openSaveSessionDialog },
       { id: 'load', title: 'Load Session', description: 'Load a previously saved session file to restore your settings.', icon: <UploadIcon />, action: handleLoadSessionClick },
+      { id: 'reset', title: 'Reset App', description: 'Reset all generation options, clear the prompt, and remove all images from the gallery.', icon: <RefreshIcon />, action: handleResetOptions },
       { id: 'settings', title: 'Settings', description: 'Configure your API key and preferred AI models.', icon: <SettingsIcon />, action: () => openDialog('settings') },
       { id: 'console', title: 'Console Log', description: 'View detailed logs of AI requests and responses for troubleshooting.', icon: <ConsoleIcon />, action: () => openDialog('console') },
       { id: 'manual', title: 'How to Use', description: 'Open the user manual for a complete guide to all features.', icon: <HelpIcon />, action: () => openDialog('manual') },
@@ -684,7 +856,7 @@ const App: React.FC = () => {
         return (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 p-8">
                 {generatedImages.map(img => (
-                    <ImageCard key={img.id} image={img} onDelete={handleDeleteImage} onZoom={setZoomedImage} onShowInfo={setImageInfo} />
+                    <ImageCard key={img.id} image={img} onDelete={handleDeleteImage} onZoom={setZoomedImage} onShowInfo={setImageInfo} onDownload={handleDownloadImage} />
                 ))}
             </div>
         );
@@ -692,8 +864,15 @@ const App: React.FC = () => {
 
 
     return (
-        <div className="h-screen w-screen flex flex-col bg-katje-light-bg dark:bg-katje-dark-bg text-katje-light-text-primary dark:text-katje-dark-text-primary overflow-hidden">
-             <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".json" style={{ display: 'none' }} />
+        <div 
+            className="h-screen w-screen flex flex-col bg-katje-light-bg dark:bg-katje-dark-bg text-katje-light-text-primary dark:text-katje-dark-text-primary overflow-hidden"
+            onDragEnter={handleDragEnter}
+            onDragLeave={handleDragLeave}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+        >
+             <input type="file" ref={sessionFileInputRef} onChange={handleSessionFileChange} accept=".json" style={{ display: 'none' }} />
+             <input type="file" ref={imageFileInputRef} onChange={handleImageFileChange} accept="image/png, image/jpeg, image/webp" style={{ display: 'none' }} />
             <header className="flex-shrink-0 z-40 bg-katje-light-surface/80 dark:bg-katje-dark-surface/80 backdrop-blur-md">
                 <div className="flex items-center justify-between p-4 border-b border-katje-light-border dark:border-katje-dark-border">
                     <TooltipWrapper title="Comic Maker" description="An AI-powered comic generation studio.">
@@ -736,7 +915,7 @@ const App: React.FC = () => {
                               onChange={(val) => setGenSettings(prev => ({...prev, genre: val}))}
                               displayTransform={(val) => val}
                               buttonRef={genreDropdownRef}
-                              disabled={isLoading}
+                              disabled={isLoading || isAnalyzingImage}
                           />
                         </TooltipWrapper>
                         <TooltipWrapper title="Panels" description="Select the number of panels for your comic strip. 4 panels will be a 2x2 grid.">
@@ -749,7 +928,7 @@ const App: React.FC = () => {
                               onChange={(val) => setGenSettings(prev => ({...prev, numberOfPanels: val}))}
                               displayTransform={(val) => `${val} Panel${val > 1 ? 's' : ''}`}
                               buttonRef={panelDropdownRef}
-                              disabled={isLoading}
+                              disabled={isLoading || isAnalyzingImage}
                           />
                         </TooltipWrapper>
                         <TooltipWrapper title="Text Option" description="Control how text appears in your comic. 'Auto' lets the AI decide.">
@@ -762,7 +941,7 @@ const App: React.FC = () => {
                               onChange={(val) => setGenSettings(prev => ({...prev, textOption: val}))}
                               displayTransform={(val) => TEXT_OPTIONS.find(o => o.id === val)?.label || ''}
                               buttonRef={textDropdownRef}
-                              disabled={isLoading}
+                              disabled={isLoading || isAnalyzingImage}
                           />
                         </TooltipWrapper>
                         <TooltipWrapper title="Aspect Ratio" description="Set the image dimensions. 'Auto' lets the AI choose the best ratio for the scene.">
@@ -775,7 +954,7 @@ const App: React.FC = () => {
                               onChange={(val) => setGenSettings(prev => ({...prev, overrideAspectRatio: val}))}
                               displayTransform={(val) => val.charAt(0).toUpperCase() + val.slice(1)}
                               buttonRef={ratioDropdownRef}
-                              disabled={isLoading}
+                              disabled={isLoading || isAnalyzingImage}
                           />
                         </TooltipWrapper>
                         <TooltipWrapper title="Image Count" description="Generate multiple comic variations at once to explore different artistic styles.">
@@ -788,15 +967,15 @@ const App: React.FC = () => {
                               onChange={(val) => setGenSettings(prev => ({...prev, numberOfImages: val}))}
                               displayTransform={(val) => `${val} Image${val > 1 ? 's' : ''}`}
                               buttonRef={imageCountDropdownRef}
-                              disabled={isLoading}
+                              disabled={isLoading || isAnalyzingImage}
                           />
                         </TooltipWrapper>
                         <TooltipWrapper title="Image Style" description="Open a dialog to select from dozens of artistic and photographic styles to combine.">
                            <div className="relative w-full">
                               <button
                                   type="button"
-                                  onClick={() => !isLoading && setIsStyleDialogOpen(true)}
-                                  disabled={isLoading}
+                                  onClick={() => !(isLoading || isAnalyzingImage) && setIsStyleDialogOpen(true)}
+                                  disabled={isLoading || isAnalyzingImage}
                                   className="w-full h-full px-4 py-3 bg-katje-light-surface dark:bg-katje-dark-surface border border-katje-light-border dark:border-katje-dark-border rounded-md flex items-center justify-between disabled:opacity-50 text-left"
                               >
                                   <div>
@@ -815,7 +994,7 @@ const App: React.FC = () => {
                         <TooltipWrapper title="Inspire Me!" description="Generate a list of unique comic ideas. Click one to use it as your prompt.">
                            <button
                               onClick={handleInspireMe}
-                              disabled={isLoading || isFetchingIdeas || isEnhancing}
+                              disabled={isLoading || isFetchingIdeas || isEnhancing || isAnalyzingImage}
                               className="w-full px-4 py-2 font-medium bg-transparent rounded-md border border-katje-light-border dark:border-katje-dark-border hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50 transition-all flex items-center justify-center gap-2 text-sm"
                           >
                               <LightbulbIcon className="w-5 h-5" />
@@ -825,7 +1004,7 @@ const App: React.FC = () => {
                         <TooltipWrapper title="Enhance Prompt" description="Rewrite your current prompt to be more detailed and visually descriptive.">
                            <button
                               onClick={handleEnhancePrompt}
-                              disabled={isLoading || isFetchingIdeas || isEnhancing || !genSettings.prompt.trim()}
+                              disabled={isLoading || isFetchingIdeas || isEnhancing || isAnalyzingImage || !genSettings.prompt.trim()}
                               className="w-full px-4 py-2 font-medium bg-transparent rounded-md border border-katje-light-border dark:border-katje-dark-border hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50 transition-all flex items-center justify-center gap-2 text-sm"
                           >
                               {isEnhancing ? (
@@ -844,7 +1023,7 @@ const App: React.FC = () => {
                         <TooltipWrapper title="Randomize All!" description="Feeling lucky? Get a new random prompt and randomize all generation settings.">
                            <button
                               onClick={handleRandomize}
-                              disabled={isLoading || isFetchingIdeas || isEnhancing}
+                              disabled={isLoading || isFetchingIdeas || isEnhancing || isAnalyzingImage}
                               className="w-full px-4 py-2 font-medium bg-transparent rounded-md border border-katje-light-border dark:border-katje-dark-border hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50 transition-all flex items-center justify-center gap-2 text-sm"
                           >
                               <DiceIcon className="w-5 h-5 text-katje-secondary" />
@@ -883,7 +1062,12 @@ const App: React.FC = () => {
                     )}
                 </aside>
 
-                <main className="flex-1 overflow-y-auto">
+                <main className="flex-1 overflow-y-auto relative">
+                     {isDragging && (
+                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 border-4 border-dashed border-katje-primary rounded-lg pointer-events-none">
+                            <p className="text-2xl font-bold text-white">Drop Image to Analyze</p>
+                        </div>
+                    )}
                     {error && (
                         <div className="p-4 mx-8 mt-8 bg-red-100 dark:bg-red-900/30 border border-red-500/50 rounded-lg text-red-700 dark:text-red-300 text-center text-sm">
                             <p><strong>Error:</strong> {error}</p>
@@ -897,7 +1081,7 @@ const App: React.FC = () => {
                         <TooltipWrapper title="Generate Comic" description="Brings your prompt to life! Generates the comic based on your current settings.">
                             <button
                                 onClick={handleGenerate}
-                                disabled={isLoading || isFetchingIdeas || isEnhancing}
+                                disabled={isLoading || isFetchingIdeas || isEnhancing || isAnalyzingImage}
                                 className="w-full px-6 py-4 font-semibold text-white bg-katje-primary rounded-lg shadow-lg hover:bg-katje-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-katje-light-surface dark:focus:ring-offset-katje-dark-surface focus:ring-katje-primary disabled:bg-gray-500 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-3 text-lg"
                             >
                                 {isLoading ? (
@@ -921,8 +1105,8 @@ const App: React.FC = () => {
                             <img 
                               src="https://deviantporn.com/drawing.png" 
                               alt="Make some art!" 
-                              onClick={!isLoading && !isFetchingIdeas && !isEnhancing ? handleGenerate : undefined} 
-                              className={`w-full transition-all duration-300 ${isLoading || isFetchingIdeas || isEnhancing ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:scale-105 active:scale-95'}`}
+                              onClick={!(isLoading || isFetchingIdeas || isEnhancing || isAnalyzingImage) ? handleGenerate : undefined} 
+                              className={`w-full transition-all duration-300 ${isLoading || isFetchingIdeas || isEnhancing || isAnalyzingImage ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:scale-105 active:scale-95'}`}
                             />
                         </TooltipWrapper>
                     </div>
@@ -930,20 +1114,35 @@ const App: React.FC = () => {
 
             </div>
 
-            <div className="flex-shrink-0 min-h-[15vh] bg-katje-light-surface dark:bg-katje-dark-surface border-t border-katje-light-border dark:border-katje-dark-border p-4 flex flex-col gap-2">
-                <TooltipWrapper title="Prompt" description="This is where the magic begins. Write your comic idea here. Be as simple or as detailed as you like.">
-                   <textarea
-                      value={genSettings.prompt}
-                      onChange={(e) => setGenSettings(prev => ({...prev, prompt: e.target.value}))}
-                      onKeyDown={handleTextareaKeyDown}
-                      placeholder="Describe your comic idea here... e.g., 'A cat astronaut discovering a planet made of yarn'"
-                      className="w-full flex-1 p-3 bg-katje-light-bg dark:bg-katje-dark-bg border border-katje-light-border dark:border-katje-dark-border rounded-md focus:ring-2 focus:ring-katje-primary resize-none"
-                      disabled={isLoading || isEnhancing}
-                  />
+            <div className="flex-shrink-0 min-h-[20vh] bg-katje-light-surface dark:bg-katje-dark-surface border-t border-katje-light-border dark:border-katje-dark-border p-4 flex items-center gap-4">
+                <TooltipWrapper title="Upload Image" description="Upload an image to generate a new prompt based on its content.">
+                    <button
+                        onClick={handleImageUploadClick}
+                        disabled={isLoading || isAnalyzingImage}
+                        className="p-3 rounded-lg border border-katje-light-border dark:border-katje-dark-border hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50 transition-all"
+                    >
+                        {isAnalyzingImage ? (
+                            <svg className="animate-spin h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        ) : (
+                            <ImageUploadIcon className="w-6 h-6" />
+                        )}
+                    </button>
                 </TooltipWrapper>
-                 <p className="text-xs text-center text-katje-light-text-secondary dark:text-katje-dark-text-secondary">
-                    &copy; {new Date().getFullYear()} Katje. Press <kbd>Enter</kbd> to generate, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> for a new line.
-                </p>
+                <div className="flex-1 flex flex-col gap-2 h-full">
+                    <TooltipWrapper title="Prompt" description="This is where the magic begins. Write your comic idea here. Be as simple or as detailed as you like.">
+                       <textarea
+                          value={genSettings.prompt}
+                          onChange={(e) => setGenSettings(prev => ({...prev, prompt: e.target.value}))}
+                          onKeyDown={handleTextareaKeyDown}
+                          placeholder="Describe your comic idea here... e.g., 'A cat astronaut discovering a planet made of yarn'"
+                          className="w-full flex-1 p-3 bg-katje-light-bg dark:bg-katje-dark-bg border border-katje-light-border dark:border-katje-dark-border rounded-md focus:ring-2 focus:ring-katje-primary resize-none"
+                          disabled={isLoading || isEnhancing || isAnalyzingImage}
+                      />
+                    </TooltipWrapper>
+                     <p className="text-xs text-center text-katje-light-text-secondary dark:text-katje-dark-text-secondary">
+                        &copy; {new Date().getFullYear()} Katje. Press <kbd>Enter</kbd> to generate, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> for a new line.
+                    </p>
+                </div>
             </div>
             
             {/* Dialogs */}
@@ -973,6 +1172,13 @@ const App: React.FC = () => {
                 onDownload={handleDownloadPrompt}
                 onUse={handleUsePrompt}
                 onRerun={handleRerunImage}
+            />
+             <ImagenFailureDialog
+                isOpen={!!imagenFailureInfo}
+                onClose={() => setImagenFailureInfo(null)}
+                onAccept={handleAcceptSuggestion}
+                reason={imagenFailureInfo?.reason || ''}
+                suggestion={imagenFailureInfo?.suggestion || ''}
             />
 
             {/* Zoomed Image Viewer */}

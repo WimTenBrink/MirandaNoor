@@ -1,4 +1,27 @@
 
+import { HarmCategory, HarmBlockThreshold } from '@google/genai';
+
+export { HarmCategory, HarmBlockThreshold };
+
+export const HARM_CATEGORIES = [
+  HarmCategory.HARM_CATEGORY_HARASSMENT,
+  HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+  HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+  HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+];
+
+export const HARM_THRESHOLDS = [
+  HarmBlockThreshold.BLOCK_NONE,
+  HarmBlockThreshold.BLOCK_ONLY_HIGH,
+  HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
+  HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+];
+
+export type SafetySetting = {
+  category: HarmCategory;
+  threshold: HarmBlockThreshold;
+};
+
 export const GEMINI_MODELS = [
   // Deprecated models, added back per user request
   { family: 'Gemini', name: 'gemini-pro', status: 'Deprecated', description: 'The original Gemini Pro model for a wide variety of text and vision tasks. May not work as expected.' },
@@ -60,6 +83,8 @@ export interface Settings {
   imagenModel: string;
   theme: 'light' | 'dark';
   modelStatusFilters: ModelStatusFilters;
+  geminiSafetySettings: SafetySetting[];
+  imagenSafetySettings: SafetySetting[];
 }
 
 export type AspectRatio = '1:1' | '4:3' | '3:4' | '16:9' | '9:16';
@@ -87,6 +112,7 @@ export interface GeneratedImage {
   filename: string;
   aspectRatio: AspectRatio;
   createdAt: string;
+  isDownloaded?: boolean;
 }
 
 export enum LogLevel {
@@ -117,7 +143,13 @@ export interface GenerationSettings {
     genre: string;
 }
 
+export interface ImageAnalysisResponse {
+    prompt: string;
+    styles: string[];
+    aspectRatio: number;
+}
+
 export interface ComicMakerSession {
-    settings: Settings;
+    settings: Omit<Settings, 'apiKey'>;
     generationSettings: GenerationSettings;
 }

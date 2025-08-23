@@ -1,7 +1,7 @@
 import React from 'react';
 import { createContext, useContext, ReactNode, useEffect } from 'react';
 import useLocalStorage from '../hooks/useLocalStorage';
-import { Settings } from '../types';
+import { Settings, HARM_CATEGORIES, HarmBlockThreshold } from '../types';
 
 interface SettingsContextType {
   settings: Settings;
@@ -21,6 +21,14 @@ const defaultSettings: Settings = {
     deprecated: false,
     experimental: false,
   },
+  geminiSafetySettings: HARM_CATEGORIES.map(category => ({
+    category,
+    threshold: HarmBlockThreshold.BLOCK_NONE,
+  })),
+  imagenSafetySettings: HARM_CATEGORIES.map(category => ({
+    category,
+    threshold: HarmBlockThreshold.BLOCK_NONE,
+  })),
 };
 
 export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {

@@ -30,26 +30,29 @@ const LogEntryItem: React.FC<{ log: LogEntry }> = ({ log }) => {
 
   return (
     <div className="border-b border-katje-light-border dark:border-katje-dark-border">
-      <div className="flex items-center justify-between p-3 cursor-pointer hover:bg-black/5 dark:hover:bg-white/5" onClick={() => setIsExpanded(!isExpanded)}>
-        <div className="flex items-center gap-3">
-            <span className={`font-mono text-xs font-bold ${levelColor}`}>{log.level}</span>
-            <span className="font-semibold text-katje-light-text-primary dark:text-katje-dark-text-primary">{log.title}</span>
+      <div className="flex items-center justify-between p-3 gap-2">
+        <div
+          className="flex items-center gap-3 flex-grow cursor-pointer min-w-0"
+          onClick={() => setIsExpanded(!isExpanded)}
+        >
+          <span className={`font-mono text-xs font-bold flex-shrink-0 ${levelColor}`}>{log.level}</span>
+          <span className="font-semibold text-katje-light-text-primary dark:text-katje-dark-text-primary truncate" title={log.title}>{log.title}</span>
         </div>
-        <div className="flex items-center gap-4">
-            <span className="text-xs text-katje-light-text-secondary dark:text-katje-dark-text-secondary font-mono">{new Date(log.timestamp).toLocaleTimeString()}</span>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-xs text-katje-light-text-secondary dark:text-katje-dark-text-secondary font-mono">{new Date(log.timestamp).toLocaleTimeString()}</span>
+          <button onClick={handleCopy} className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10" aria-label="Copy log entry" title="Copy Log Entry">
+            <CopyIcon className="w-4 h-4" />
+          </button>
+          <button onClick={() => setIsExpanded(!isExpanded)} className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10" aria-label={isExpanded ? "Collapse details" : "Expand details"} title={isExpanded ? "Collapse" : "Expand"}>
             <ChevronDownIcon className={`w-5 h-5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+          </button>
         </div>
       </div>
       {isExpanded && (
-        <div className="p-4 bg-katje-light-bg dark:bg-katje-dark-bg">
+        <div className="px-4 pb-4 bg-katje-light-bg dark:bg-katje-dark-bg">
             <pre className="w-full p-3 text-xs text-white bg-gray-800 dark:bg-black rounded-md whitespace-pre-wrap break-all">
                 {typeof log.details === 'string' ? log.details : JSON.stringify(log.details, null, 2)}
             </pre>
-            <div className="flex justify-end mt-2">
-                <button onClick={handleCopy} className="flex items-center gap-1 px-2 py-1 text-xs rounded hover:bg-katje-light-border dark:hover:bg-katje-dark-border">
-                    <CopyIcon className="w-4 h-4" /> Copy
-                </button>
-            </div>
         </div>
       )}
     </div>

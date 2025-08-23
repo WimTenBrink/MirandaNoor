@@ -1,7 +1,7 @@
 import React from 'react';
 import Dialog from './Dialog';
 import { GeneratedImage, AspectRatio } from '../types';
-import { DownloadIcon, SendIcon, RerunIcon } from './icons/Icons';
+import { DownloadIcon, SendIcon, RefreshIcon } from './icons/Icons';
 
 interface ImageInfoDialogProps {
   isOpen: boolean;
@@ -50,7 +50,7 @@ const ImageInfoDialog: React.FC<ImageInfoDialogProps> = ({ isOpen, onClose, imag
             <SendIcon className="w-5 h-5" /> Use in Prompt Box
           </ActionButton>
           <ActionButton onClick={handleRerunClick}>
-            <RerunIcon className="w-5 h-5" /> Rerun Generation
+            <RefreshIcon className="w-5 h-5" /> Rerun Generation
           </ActionButton>
           <button
             onClick={onClose}

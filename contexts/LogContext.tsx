@@ -16,12 +16,22 @@ export const LogProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
   const addLog = useCallback((level: LogLevel, title: string, details: string | object) => {
+    let processedDetails = details;
+    if (details instanceof Error) {
+      processedDetails = {
+        name: details.name,
+        message: details.message,
+        stack: details.stack,
+        ...details,
+      };
+    }
+
     const newEntry: LogEntry = {
       id: `log-${Date.now()}-${Math.random()}`,
       timestamp: new Date().toISOString(),
       level,
       title,
-      details,
+      details: processedDetails,
     };
     setLogs(prevLogs => [newEntry, ...prevLogs]);
   }, []);
